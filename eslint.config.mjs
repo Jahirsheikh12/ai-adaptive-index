@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Convex client files.
+    "convex/_generated/**",
   ]),
 ]);
 
