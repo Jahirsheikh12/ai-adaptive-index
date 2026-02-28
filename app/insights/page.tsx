@@ -26,17 +26,9 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
-import { SITE_NAME } from "@/lib/constants";
+import { SCORE_BUCKETS, SITE_NAME } from "@/lib/constants";
 
 const BUCKET_COLORS = ["#f97316", "#fbbf24", "#22d3ee", "#60a5fa", "#34d399"];
-const BUCKET_LABELS: Record<string, string> = {
-  "0-40": "Emerging",
-  "40-60": "Aware",
-  "60-75": "Ready",
-  "75-90": "Integrated",
-  "90-100": "Native",
-};
-
 function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string }) {
   const motionValue = useMotionValue(0);
   const rounded = useTransform(motionValue, (v) => Math.round(v));
@@ -150,10 +142,10 @@ export default function InsightsPage() {
     );
   }
 
-  const bucketData = Object.entries(insights.scoreBuckets).map(([name, value]) => ({
-    name: BUCKET_LABELS[name] || name,
-    fullName: name,
-    value,
+  const bucketData = SCORE_BUCKETS.map((bucket) => ({
+    name: bucket.shortLabel,
+    fullName: bucket.label,
+    value: insights.scoreBuckets[bucket.key] ?? 0,
   }));
 
   const roleData = Object.entries(insights.roleAverages)

@@ -60,6 +60,14 @@ function boundedVariance(seed: string): number {
   return (Math.abs(hash) % 7) - 3; // -3 ... +3
 }
 
+function createVarianceSeed(inputs: SubmissionInputs): string {
+  return JSON.stringify({
+    ...inputs,
+    aiUsageDepth: [...inputs.aiUsageDepth].sort(),
+    stack: [...inputs.stack].sort(),
+  });
+}
+
 function computeAiIntegrationDepth(
   aiFrequency: AiFrequency,
   aiUsageDepth: AiUsageDepth[]
@@ -235,13 +243,13 @@ export function buildBreakdown(
 
 export function calculateScore(
   inputs: SubmissionInputs,
-  submissionId?: string,
+  varianceSeedOverride?: string,
   options: Omit<FinalScoreOptions, "varianceSeed"> = {}
 ): ScoringResult {
   const dimensionScores = calculateDimensionScores(inputs);
   const score = calculateFinalScore(dimensionScores, {
     ...options,
-    varianceSeed: submissionId,
+    varianceSeed: varianceSeedOverride ?? createVarianceSeed(inputs),
   });
   const category = getCategory(score);
   return {

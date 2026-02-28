@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
+import { ClientErrorBoundary } from "@/components/client-error-boundary";
 import { getVerdict } from "@/lib/perspectives";
 import {
   PERSPECTIVE_OPTIONS,
@@ -163,13 +164,77 @@ function getCategoryEmoji(category: string) {
   return map[category] || "✨";
 }
 
+function PollResultsSummary() {
+  const insights = useQuery(api.insights.getInsights);
+
+  if (insights === undefined) {
+    return (
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Loading live poll snapshot...
+      </p>
+    );
+  }
+
+  const pollResults = Object.entries(insights.pollResults)
+    .map(([label, votes]) => ({ label, votes }))
+    .sort((a, b) => b.votes - a.votes);
+  const totalPollVotes = pollResults.reduce((sum, item) => sum + item.votes, 0);
+
+  if (pollResults.length === 0) {
+    return (
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        No poll votes yet. Be the first to weigh in.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <p className="mt-1 text-center text-xs text-muted-foreground">
+        Live poll snapshot from all submissions ({totalPollVotes} votes)
+      </p>
+      <div className="mt-5 space-y-3">
+        {pollResults.map((item) => {
+          const percentage =
+            totalPollVotes > 0
+              ? Math.round((item.votes / totalPollVotes) * 100)
+              : 0;
+
+          return (
+            <div key={item.label}>
+              <div className="mb-1 flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">{item.label}</span>
+                <span className="font-mono text-foreground/80">{percentage}%</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/6">
+                <motion.div
+                  className="h-full rounded-full bg-gradient-to-r from-primary/80 to-chart-2/80"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${percentage}%` }}
+                  transition={{ duration: 0.6, ease: "easeOut" }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Full breakdown on the{" "}
+        <Link href="/insights" className="text-primary underline-offset-2 hover:underline">
+          insights page
+        </Link>
+        .
+      </p>
+    </>
+  );
+}
+
 export default function ResultsPage() {
   const params = useParams();
   const submissionId = params.submissionId as string;
   const submission = useQuery(api.submissions.getSubmission, {
     id: submissionId as Id<"submissions">,
   });
-  const insights = useQuery(api.insights.getInsights);
   const submitVote = useMutation(api.polls.submitPollVote);
 
   const [selectedPerspective, setSelectedPerspective] = useState<Perspective | null>(null);
@@ -295,10 +360,6 @@ export default function ResultsPage() {
     selectedPerspective ??
     (submission.preferredPerspective as Perspective | undefined) ??
     "Balanced";
-  const pollResults = Object.entries(insights?.pollResults ?? {})
-    .map(([label, votes]) => ({ label, votes }))
-    .sort((a, b) => b.votes - a.votes);
-  const totalPollVotes = pollResults.reduce((sum, item) => sum + item.votes, 0);
   const verdict = getVerdict(submission.score, submission.category, activePerspective);
 
   return (
@@ -526,43 +587,16 @@ export default function ResultsPage() {
                       <PartyPopper className="h-6 w-6 text-emerald-400" />
                     </motion.div>
                     <p className="text-center font-semibold">Thanks for voting!</p>
-                    <p className="mt-1 text-center text-xs text-muted-foreground">
-                      Live poll snapshot from all submissions ({totalPollVotes} votes)
-                    </p>
-                    {pollResults.length > 0 && (
-                      <div className="mt-5 space-y-3">
-                        {pollResults.map((item) => {
-                          const percentage =
-                            totalPollVotes > 0
-                              ? Math.round((item.votes / totalPollVotes) * 100)
-                              : 0;
-
-                          return (
-                            <div key={item.label}>
-                              <div className="mb-1 flex items-center justify-between text-xs">
-                                <span className="text-muted-foreground">{item.label}</span>
-                                <span className="font-mono text-foreground/80">{percentage}%</span>
-                              </div>
-                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/6">
-                                <motion.div
-                                  className="h-full rounded-full bg-gradient-to-r from-primary/80 to-chart-2/80"
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${percentage}%` }}
-                                  transition={{ duration: 0.6, ease: "easeOut" }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <p className="mt-4 text-center text-xs text-muted-foreground">
-                      Full breakdown on the{" "}
-                      <Link href="/insights" className="text-primary underline-offset-2 hover:underline">
-                        insights page
-                      </Link>
-                      .
-                    </p>
+                    <ClientErrorBoundary
+                      fallback={
+                        <p className="mt-4 text-center text-xs text-muted-foreground">
+                          Live poll snapshot is temporarily unavailable. You can still view the rest
+                          of your result and revisit the insights page once aggregate data recovers.
+                        </p>
+                      }
+                    >
+                      <PollResultsSummary />
+                    </ClientErrorBoundary>
                   </motion.div>
                 ) : (
                   <motion.div

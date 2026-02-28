@@ -77,8 +77,7 @@ export const createSubmission = mutation({
       preferredPerspective: args.preferredPerspective,
     };
 
-    const tempId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const { score, category, breakdown } = calculateScore(inputs, tempId);
+    const { score, category, breakdown } = calculateScore(inputs);
 
     const submissionId = await ctx.db.insert("submissions", {
       createdAt: Date.now(),

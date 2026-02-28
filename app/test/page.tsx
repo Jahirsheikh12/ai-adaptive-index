@@ -17,6 +17,7 @@ import {
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/toast-notification";
 import { api } from "@/convex/_generated/api";
 import { testFormSchema, type TestFormData } from "@/lib/schema";
 import {
@@ -99,6 +100,7 @@ export default function TestPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [direction, setDirection] = useState(1);
   const [justSelected, setJustSelected] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const createSubmission = useMutation(api.submissions.createSubmission);
 
@@ -221,6 +223,9 @@ export default function TestPage() {
       router.push(`/results/${submissionId}`);
     } catch (error) {
       console.error("Submission failed:", error);
+      setSubmissionError(
+        "We couldn't submit your assessment right now. Please try again."
+      );
       setIsSubmitting(false);
     }
   };
@@ -297,6 +302,12 @@ export default function TestPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <Toast
+        message={submissionError || ""}
+        type="error"
+        visible={!!submissionError}
+        onClose={() => setSubmissionError(null)}
+      />
       <div className="grid-bg absolute inset-0 opacity-30" />
       {/* Step color accent */}
       <div className={`absolute inset-0 bg-gradient-to-br ${STEP_COLORS[currentStep]} to-transparent opacity-30 transition-all duration-700`} />

@@ -85,6 +85,7 @@ export async function GET(
           >
             <div
               style={{
+                display: "flex",
                 fontSize: 20,
                 fontWeight: 700,
                 opacity: 0.6,
@@ -93,7 +94,9 @@ export async function GET(
             >
               AI Adaptability Index
             </div>
-            <div style={{ fontSize: 16, opacity: 0.4 }}>Built by Jahir</div>
+            <div style={{ display: "flex", fontSize: 16, opacity: 0.4 }}>
+              Built by Jahir
+            </div>
           </div>
 
           {/* Score area */}
@@ -120,6 +123,7 @@ export async function GET(
             >
               <div
                 style={{
+                  display: "flex",
                   fontSize: 72,
                   fontWeight: 800,
                   color: scoreColor,
@@ -128,7 +132,14 @@ export async function GET(
               >
                 {submission.score}
               </div>
-              <div style={{ fontSize: 16, opacity: 0.5, marginTop: "4px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  fontSize: 16,
+                  opacity: 0.5,
+                  marginTop: "4px",
+                }}
+              >
                 / 100
               </div>
             </div>
@@ -137,6 +148,7 @@ export async function GET(
             <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
               <div
                 style={{
+                  display: "flex",
                   fontSize: 40,
                   fontWeight: 700,
                   lineHeight: 1.2,
@@ -147,6 +159,7 @@ export async function GET(
               </div>
               <div
                 style={{
+                  display: "flex",
                   fontSize: 20,
                   opacity: 0.6,
                   lineHeight: 1.5,
@@ -169,7 +182,7 @@ export async function GET(
               borderTop: "1px solid rgba(255,255,255,0.1)",
             }}
           >
-            <div style={{ fontSize: 16, opacity: 0.4 }}>
+            <div style={{ display: "flex", fontSize: 16, opacity: 0.4 }}>
               How AI-ready is your developer workflow?
             </div>
             <div

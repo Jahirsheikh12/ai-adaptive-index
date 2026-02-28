@@ -137,6 +137,46 @@ export const SCORE_CATEGORIES = [
   { min: 90, max: 100, label: "AI-Native" },
 ] as const;
 
+export const SCORE_BUCKETS = [
+  {
+    key: "emerging",
+    label: "0-40",
+    shortLabel: "Emerging",
+    min: 0,
+    max: 40,
+  },
+  {
+    key: "aware",
+    label: "40-60",
+    shortLabel: "Aware",
+    min: 40,
+    max: 60,
+  },
+  {
+    key: "ready",
+    label: "60-75",
+    shortLabel: "Ready",
+    min: 60,
+    max: 75,
+  },
+  {
+    key: "integrated",
+    label: "75-90",
+    shortLabel: "Integrated",
+    min: 75,
+    max: 90,
+  },
+  {
+    key: "native",
+    label: "90-100",
+    shortLabel: "Native",
+    min: 90,
+    max: 101,
+  },
+] as const;
+
+export type ScoreBucketKey = (typeof SCORE_BUCKETS)[number]["key"];
+
 // Modern stack items get higher scores
 export const MODERN_STACKS: readonly string[] = [
   "React",

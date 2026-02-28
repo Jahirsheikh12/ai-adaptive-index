@@ -34,6 +34,18 @@ describe("scoring engine", () => {
     expect(a.category).toBe(b.category);
   });
 
+  it("is deterministic from the same semantic inputs", () => {
+    const a = calculateScore(baseInput);
+    const b = calculateScore({
+      ...baseInput,
+      stack: ["Docker/K8s", "Next.js", "TypeScript"],
+      aiUsageDepth: ["System design", "Tests", "Refactoring", "Debugging"],
+    });
+
+    expect(a.score).toBe(b.score);
+    expect(a.category).toBe(b.category);
+  });
+
   it("can disable bounded variance", () => {
     const withVariance = calculateScore(baseInput, "submission-123");
     const withoutVariance = calculateScore(baseInput, "submission-123", {

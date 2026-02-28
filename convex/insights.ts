@@ -1,4 +1,5 @@
 import { query } from "./_generated/server";
+import { createEmptyScoreBuckets, getScoreBucketKey } from "../lib/insights";
 
 export const getInsights = query({
   handler: async (ctx) => {
@@ -16,7 +17,7 @@ export const getInsights = query({
       return {
         total: 0,
         averageScore: 0,
-        scoreBuckets: { "0-40": 0, "40-60": 0, "60-75": 0, "75-90": 0, "90-100": 0 },
+        scoreBuckets: createEmptyScoreBuckets(),
         roleAverages: {} as Record<string, { count: number; average: number }>,
         aiFrequencyDistribution: {} as Record<string, number>,
         pollResults: {} as Record<string, number>,
@@ -29,13 +30,9 @@ export const getInsights = query({
     );
 
     // Score buckets
-    const scoreBuckets = { "0-40": 0, "40-60": 0, "60-75": 0, "75-90": 0, "90-100": 0 };
+    const scoreBuckets = createEmptyScoreBuckets();
     for (const s of submissions) {
-      if (s.score < 40) scoreBuckets["0-40"]++;
-      else if (s.score < 60) scoreBuckets["40-60"]++;
-      else if (s.score < 75) scoreBuckets["60-75"]++;
-      else if (s.score < 90) scoreBuckets["75-90"]++;
-      else scoreBuckets["90-100"]++;
+      scoreBuckets[getScoreBucketKey(s.score)]++;
     }
 
     // Role averages
