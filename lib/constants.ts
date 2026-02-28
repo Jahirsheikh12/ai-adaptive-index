@@ -247,6 +247,7 @@ export const MODERN_STACKS: readonly string[] = [
 
 export const BENCHMARK_MIN_COHORT_SIZE = 5;
 export const RESULT_HISTORY_STORAGE_KEY = "ai-adaptability-history";
+export const LATEST_SUBMISSION_STORAGE_KEY = "latestSubmissionId";
 export const MAX_STORED_RESULTS = 8;
 
 export const SITE_NAME = "AI Adaptability Index";

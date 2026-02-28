@@ -357,6 +357,25 @@ function InsightsPageContent() {
             />
           </div>
           {hasFilters && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {roleFilter && (
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs">
+                  Role: {roleFilter}
+                </span>
+              )}
+              {experienceFilter && (
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs">
+                  Experience: {experienceFilter}
+                </span>
+              )}
+              {aiFrequencyFilter && (
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs">
+                  AI usage: {aiFrequencyFilter}
+                </span>
+              )}
+            </div>
+          )}
+          {hasFilters && (
             <Button
               variant="ghost"
               size="sm"

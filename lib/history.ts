@@ -1,4 +1,8 @@
-import { MAX_STORED_RESULTS, RESULT_HISTORY_STORAGE_KEY } from "./constants";
+import {
+  LATEST_SUBMISSION_STORAGE_KEY,
+  MAX_STORED_RESULTS,
+  RESULT_HISTORY_STORAGE_KEY,
+} from "./constants";
 
 export function readSubmissionHistory(): string[] {
   if (typeof window === "undefined") return [];
@@ -24,8 +28,18 @@ export function writeSubmissionHistory(history: string[]) {
 export function pushSubmissionHistory(id: string) {
   const history = readSubmissionHistory().filter((item) => item !== id);
   writeSubmissionHistory([id, ...history]);
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(LATEST_SUBMISSION_STORAGE_KEY, id);
+  }
 }
 
 export function getPreviousSubmissionId(currentId: string): string | null {
   return readSubmissionHistory().find((item) => item !== currentId) ?? null;
+}
+
+export function getLatestSubmissionId(): string | null {
+  if (typeof window === "undefined") return null;
+  const direct = window.localStorage.getItem(LATEST_SUBMISSION_STORAGE_KEY);
+  if (direct) return direct;
+  return readSubmissionHistory()[0] ?? null;
 }

@@ -2,12 +2,13 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getLatestSubmissionId } from "@/lib/history";
 
 export default function ResultsRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    const latestSubmissionId = localStorage.getItem("latestSubmissionId");
+    const latestSubmissionId = getLatestSubmissionId();
     if (latestSubmissionId) {
       router.replace(`/results/${latestSubmissionId}`);
       return;

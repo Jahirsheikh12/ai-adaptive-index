@@ -864,6 +864,22 @@ function ResultsPageContent() {
 
                     {compareSubmission && compareSubmission !== null && (
                       <div className="mt-6 space-y-3">
+                        <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3">
+                          <p className="text-sm text-muted-foreground">
+                            Compare mode is live for these two result cards.
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-xl"
+                            onClick={() => {
+                              router.replace(`/results/${submissionId}`);
+                              setCompareInput("");
+                            }}
+                          >
+                            Clear compare
+                          </Button>
+                        </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                             <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
