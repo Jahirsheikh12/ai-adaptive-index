@@ -9,10 +9,16 @@ export default defineSchema({
     stack: v.array(v.string()),
     aiFrequency: v.string(),
     aiUsageDepth: v.array(v.string()),
+    aiAdoptionBlocker: v.optional(v.string()),
+    workflowMaturity: v.optional(v.string()),
     learningVelocity: v.string(),
     automationMindset: v.string(),
     upskillingConsistency: v.string(),
     skillResilience: v.string(),
+    scenarioDebugging: v.string(),
+    scenarioShipping: v.string(),
+    scenarioAutomation: v.string(),
+    scenarioLearning: v.string(),
     preferredPerspective: v.optional(v.string()),
     score: v.number(),
     category: v.string(),
@@ -23,6 +29,23 @@ export default defineSchema({
         weight: v.number(),
         weighted: v.number(),
         description: v.string(),
+      })
+    ),
+    recommendations: v.array(
+      v.object({
+        dimension: v.string(),
+        title: v.string(),
+        detail: v.string(),
+      })
+    ),
+    archetype: v.object({
+      name: v.string(),
+      description: v.string(),
+    }),
+    badges: v.array(
+      v.object({
+        label: v.string(),
+        detail: v.string(),
       })
     ),
     hasPollVote: v.boolean(),

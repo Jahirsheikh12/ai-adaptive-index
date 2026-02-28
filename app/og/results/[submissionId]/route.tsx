@@ -8,6 +8,10 @@ export const runtime = "edge";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL!;
 
+function toTopPercentile(percentile: number) {
+  return Math.max(1, 100 - percentile + 1);
+}
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ submissionId: string }> }
@@ -16,9 +20,14 @@ export async function GET(
   const client = new ConvexHttpClient(convexUrl);
 
   try {
-    const submission = await client.query(api.submissions.getSubmission, {
-      id: submissionId as Id<"submissions">,
-    });
+    const [submission, benchmark] = await Promise.all([
+      client.query(api.submissions.getSubmission, {
+        id: submissionId as Id<"submissions">,
+      }),
+      client.query(api.submissions.getSubmissionBenchmark, {
+        id: submissionId as Id<"submissions">,
+      }),
+    ]);
 
     if (!submission) {
       return new ImageResponse(
@@ -60,6 +69,10 @@ export async function GET(
               ? "#fbbf24"
               : "#fb923c";
 
+    const topPercentile = benchmark
+      ? `Top ${toTopPercentile(benchmark.overallPercentile)}% overall`
+      : submission.category;
+
     return new ImageResponse(
       (
         <div
@@ -68,19 +81,19 @@ export async function GET(
             height: "100%",
             display: "flex",
             flexDirection: "column",
-            backgroundColor: "#09090b",
+            background:
+              "radial-gradient(circle at top left, rgba(34,211,238,0.22), transparent 34%), linear-gradient(145deg, #09090b, #111827 45%, #0f172a 100%)",
             color: "#fafafa",
             fontFamily: "sans-serif",
-            padding: "60px",
+            padding: "52px",
           }}
         >
-          {/* Top bar */}
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              marginBottom: "40px",
+              marginBottom: "28px",
             }}
           >
             <div
@@ -88,113 +101,255 @@ export async function GET(
                 display: "flex",
                 fontSize: 20,
                 fontWeight: 700,
-                opacity: 0.6,
+                opacity: 0.7,
                 letterSpacing: "-0.02em",
               }}
             >
               AI Adaptability Index
             </div>
-            <div style={{ display: "flex", fontSize: 16, opacity: 0.4 }}>
+            <div style={{ display: "flex", fontSize: 16, opacity: 0.45 }}>
               Built by Jahir
             </div>
           </div>
 
-          {/* Score area */}
           <div
             style={{
               display: "flex",
-              alignItems: "center",
-              gap: "48px",
               flex: 1,
+              gap: "42px",
+              alignItems: "stretch",
             }}
           >
-            {/* Score circle */}
             <div
               style={{
+                width: "280px",
+                borderRadius: "32px",
+                border: "1px solid rgba(255,255,255,0.08)",
+                background: "rgba(255,255,255,0.03)",
+                padding: "28px",
                 display: "flex",
                 flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "200px",
-                height: "200px",
-                borderRadius: "50%",
-                border: `6px solid ${scoreColor}`,
+                justifyContent: "space-between",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: 72,
-                  fontWeight: 800,
-                  color: scoreColor,
-                  lineHeight: 1,
-                }}
-              >
-                {submission.score}
+              <div>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 12,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.22em",
+                    opacity: 0.45,
+                  }}
+                >
+                  Score
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    gap: "10px",
+                    marginTop: "16px",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 92,
+                      fontWeight: 800,
+                      color: scoreColor,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {submission.score}
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 20,
+                      opacity: 0.45,
+                    }}
+                  >
+                    / 100
+                  </div>
+                </div>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: 16,
-                  opacity: 0.5,
-                  marginTop: "4px",
-                }}
-              >
-                / 100
-              </div>
-            </div>
 
-            {/* Verdict */}
-            <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
               <div
                 style={{
                   display: "flex",
-                  fontSize: 40,
-                  fontWeight: 700,
-                  lineHeight: 1.2,
-                  marginBottom: "12px",
+                  alignSelf: "flex-start",
+                  borderRadius: "999px",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  background: "rgba(255,255,255,0.04)",
+                  padding: "10px 16px",
+                  fontSize: 16,
+                  fontWeight: 600,
                 }}
               >
                 {submission.category}
               </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                flex: 1,
+                justifyContent: "space-between",
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 14,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.24em",
+                    opacity: 0.5,
+                  }}
+                >
+                  Archetype
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 44,
+                    fontWeight: 700,
+                    lineHeight: 1.15,
+                    marginTop: "10px",
+                    maxWidth: "620px",
+                  }}
+                >
+                  {submission.archetype.name}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 20,
+                    opacity: 0.68,
+                    lineHeight: 1.45,
+                    marginTop: "18px",
+                    maxWidth: "680px",
+                  }}
+                >
+                  {submission.archetype.description}
+                </div>
+              </div>
+
               <div
                 style={{
                   display: "flex",
-                  fontSize: 20,
-                  opacity: 0.6,
-                  lineHeight: 1.5,
-                  maxWidth: "600px",
+                  gap: "16px",
+                  marginTop: "26px",
                 }}
               >
-                {verdict.oneLiner}
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    borderRadius: "26px",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    background: "rgba(255,255,255,0.03)",
+                    padding: "18px 20px",
+                    minWidth: "200px",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 12,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.22em",
+                      opacity: 0.45,
+                    }}
+                  >
+                    Rank
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 32,
+                      fontWeight: 700,
+                      marginTop: "8px",
+                    }}
+                  >
+                    {topPercentile}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    borderRadius: "26px",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    background: "rgba(255,255,255,0.03)",
+                    padding: "18px 20px",
+                    flex: 1,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 12,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.22em",
+                      opacity: 0.45,
+                    }}
+                  >
+                    Verdict
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      fontSize: 18,
+                      opacity: 0.72,
+                      lineHeight: 1.45,
+                      marginTop: "8px",
+                    }}
+                  >
+                    {verdict.oneLiner}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Bottom */}
           <div
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              marginTop: "auto",
-              paddingTop: "24px",
+              marginTop: "30px",
+              paddingTop: "20px",
               borderTop: "1px solid rgba(255,255,255,0.1)",
             }}
           >
-            <div style={{ display: "flex", fontSize: 16, opacity: 0.4 }}>
+            <div style={{ display: "flex", fontSize: 16, opacity: 0.45 }}>
               How AI-ready is your developer workflow?
             </div>
             <div
               style={{
-                fontSize: 14,
-                opacity: 0.3,
                 display: "flex",
-                alignItems: "center",
-                gap: "4px",
+                gap: "10px",
+                fontSize: 14,
+                opacity: 0.5,
               }}
             >
-              Take the test →
+              {submission.badges.slice(0, 2).map((badge) => (
+                <div
+                  key={badge.label}
+                  style={{
+                    display: "flex",
+                    padding: "8px 12px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    background: "rgba(255,255,255,0.04)",
+                  }}
+                >
+                  {badge.label}
+                </div>
+              ))}
             </div>
           </div>
         </div>

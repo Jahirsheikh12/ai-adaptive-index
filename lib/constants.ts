@@ -76,6 +76,25 @@ export const AI_USAGE_DEPTH_OPTIONS = [
 
 export type AiUsageDepth = (typeof AI_USAGE_DEPTH_OPTIONS)[number];
 
+export const AI_ADOPTION_BLOCKER_OPTIONS = [
+  "Not sure where to start",
+  "Tools still feel unreliable",
+  "Team or security restrictions",
+  "I prefer manual problem-solving",
+  "I have not made time to experiment",
+] as const;
+
+export type AiAdoptionBlocker = (typeof AI_ADOPTION_BLOCKER_OPTIONS)[number];
+
+export const WORKFLOW_MATURITY_OPTIONS = [
+  "Mostly quick prompts",
+  "Regular coding copilot",
+  "AI is part of my daily loop",
+  "I design workflows around AI",
+] as const;
+
+export type WorkflowMaturity = (typeof WORKFLOW_MATURITY_OPTIONS)[number];
+
 export const LEARNING_VELOCITY_OPTIONS = [
   "Rarely",
   "Sometimes",
@@ -128,6 +147,42 @@ export const POLL_OPTIONS = [
 ] as const;
 
 export type PollAnswer = (typeof POLL_OPTIONS)[number];
+
+export const SCENARIO_DEBUGGING_OPTIONS = [
+  "Trace it manually and search docs/forums",
+  "Ask AI for likely causes, then verify locally",
+  "Use AI to inspect logs, propose fixes, and add tests",
+  "Combine AI, observability, and playbooks to narrow root cause fast",
+] as const;
+
+export type ScenarioDebugging = (typeof SCENARIO_DEBUGGING_OPTIONS)[number];
+
+export const SCENARIO_SHIPPING_OPTIONS = [
+  "Code it manually and hope to catch issues later",
+  "Use AI for boilerplate, but keep the rest traditional",
+  "Use AI to draft, refine, and test before shipping",
+  "Break it into tasks and orchestrate AI across coding, tests, and docs",
+] as const;
+
+export type ScenarioShipping = (typeof SCENARIO_SHIPPING_OPTIONS)[number];
+
+export const SCENARIO_AUTOMATION_OPTIONS = [
+  "Do it manually every time",
+  "Make a note to fix it later",
+  "Write a script or template when it hurts enough",
+  "Automate it fast and reuse it across the team",
+] as const;
+
+export type ScenarioAutomation = (typeof SCENARIO_AUTOMATION_OPTIONS)[number];
+
+export const SCENARIO_LEARNING_OPTIONS = [
+  "Skim articles when I have spare time",
+  "Follow tutorials or AI summaries",
+  "Build small experiments and ask AI questions as I go",
+  "Ship something real, document lessons, and refine with AI feedback",
+] as const;
+
+export type ScenarioLearning = (typeof SCENARIO_LEARNING_OPTIONS)[number];
 
 export const SCORE_CATEGORIES = [
   { min: 0, max: 40, label: "Emerging Adapter" },
@@ -189,6 +244,10 @@ export const MODERN_STACKS: readonly string[] = [
   "Terraform/IaC",
   "Flutter/Dart",
 ];
+
+export const BENCHMARK_MIN_COHORT_SIZE = 5;
+export const RESULT_HISTORY_STORAGE_KEY = "ai-adaptability-history";
+export const MAX_STORED_RESULTS = 8;
 
 export const SITE_NAME = "AI Adaptability Index";
 export const SITE_DESCRIPTION =

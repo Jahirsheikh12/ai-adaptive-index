@@ -32,7 +32,8 @@ export function track(event: string, properties?: Record<string, unknown>) {
 // Predefined events
 export const events = {
   testStarted: () => track("test_started"),
-  testStepViewed: (step: number) => track("test_step_viewed", { step }),
+  testStepViewed: (step: number, stepId?: string) =>
+    track("test_step_viewed", { step, stepId }),
   testCompleted: (score: number, category: string) =>
     track("test_completed", { score, category }),
   resultViewed: (submissionId: string, score: number) =>
@@ -43,4 +44,11 @@ export const events = {
   pollSubmitted: (answer: string) => track("poll_submitted", { answer }),
   shareClicked: (platform: string) => track("share_clicked", { platform }),
   copyLinkClicked: () => track("copy_link_clicked"),
+  benchmarkViewed: () => track("benchmark_viewed"),
+  actionPlanViewed: () => track("action_plan_viewed"),
+  retakeDetected: (delta: number) => track("retake_detected", { delta }),
+  compareOpened: () => track("compare_opened"),
+  compareShared: () => track("compare_shared"),
+  insightsFilterChanged: (filters: Record<string, unknown>) =>
+    track("insights_filter_changed", filters),
 };

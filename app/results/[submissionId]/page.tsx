@@ -1,8 +1,8 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   motion,
@@ -23,16 +23,24 @@ import {
   RotateCcw,
   ChevronDown,
   PartyPopper,
+  Trophy,
+  Swords,
+  TrendingUp,
+  ShieldCheck,
+  Radar,
+  Search,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import { type Id } from "@/convex/_generated/dataModel";
 import { ClientErrorBoundary } from "@/components/client-error-boundary";
 import { getVerdict } from "@/lib/perspectives";
 import {
-  PERSPECTIVE_OPTIONS,
+  BENCHMARK_MIN_COHORT_SIZE,
   POLL_OPTIONS,
+  PERSPECTIVE_OPTIONS,
   SITE_NAME,
   CREATOR_NAME,
   type Perspective,
@@ -41,6 +49,7 @@ import { events } from "@/lib/analytics";
 import { Confetti, ScoreParticles } from "@/components/confetti";
 import { Toast } from "@/components/toast-notification";
 import { MagneticButton } from "@/components/magnetic-button";
+import { getPreviousSubmissionId, pushSubmissionHistory } from "@/lib/history";
 
 function useAnimatedCounter(value: number, duration = 2000) {
   const motionValue = useMotionValue(0);
@@ -62,16 +71,40 @@ function useAnimatedCounter(value: number, duration = 2000) {
   return display;
 }
 
+function toTopPercentile(percentile: number) {
+  return Math.max(1, 100 - percentile + 1);
+}
+
+function formatAverageDelta(score: number, average: number | null, label: string) {
+  if (average === null) {
+    return `Not enough ${label} data yet`;
+  }
+
+  const delta = score - average;
+  if (delta === 0) return `Exactly on the ${label} average`;
+  if (delta > 0) return `${delta} points above the ${label} average`;
+  return `${Math.abs(delta)} points below the ${label} average`;
+}
+
+function extractSubmissionId(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(/\/results\/([^/?#]+)/);
+  if (match?.[1]) return match[1];
+  return trimmed;
+}
+
 function ScoreRing({ score }: { score: number }) {
   const circumference = 2 * Math.PI * 58;
   const strokeDashoffset = circumference - (score / 100) * circumference;
   const animatedScore = useAnimatedCounter(score, 2200);
 
-  const getGradientId = (s: number) => {
-    if (s >= 90) return "emerald";
-    if (s >= 75) return "blue";
-    if (s >= 60) return "cyan";
-    if (s >= 40) return "amber";
+  const getGradientId = (value: number) => {
+    if (value >= 90) return "emerald";
+    if (value >= 75) return "blue";
+    if (value >= 60) return "cyan";
+    if (value >= 40) return "amber";
     return "orange";
   };
 
@@ -100,15 +133,31 @@ function ScoreRing({ score }: { score: number }) {
             <stop offset="100%" stopColor="#ef4444" />
           </linearGradient>
         </defs>
-        <circle cx="100" cy="100" r="58" fill="none" stroke="currentColor" strokeWidth="5" className="text-white/5" />
+        <circle
+          cx="100"
+          cy="100"
+          r="58"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5"
+          className="text-white/5"
+        />
         <motion.circle
-          cx="100" cy="100" r="58" fill="none"
+          cx="100"
+          cy="100"
+          r="58"
+          fill="none"
           stroke={`url(#${getGradientId(score)})`}
-          strokeWidth="5" strokeLinecap="round"
+          strokeWidth="5"
+          strokeLinecap="round"
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset }}
-          transition={{ duration: 2.2, ease: [0.25, 0.46, 0.45, 0.94], delay: 0.5 }}
+          transition={{
+            duration: 2.2,
+            ease: [0.25, 0.46, 0.45, 0.94],
+            delay: 0.5,
+          }}
         />
       </svg>
       <div className="absolute flex flex-col items-center">
@@ -133,12 +182,22 @@ function ScoreRing({ score }: { score: number }) {
   );
 }
 
-function PerspectiveChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function PerspectiveChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
       className={`relative rounded-full px-4 py-2 text-xs font-medium transition-all ${
-        active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+        active
+          ? "text-primary-foreground"
+          : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
       }`}
     >
       {active && (
@@ -165,7 +224,7 @@ function getCategoryEmoji(category: string) {
 }
 
 function PollResultsSummary() {
-  const insights = useQuery(api.insights.getInsights);
+  const insights = useQuery(api.insights.getInsights, {});
 
   if (insights === undefined) {
     return (
@@ -196,9 +255,7 @@ function PollResultsSummary() {
       <div className="mt-5 space-y-3">
         {pollResults.map((item) => {
           const percentage =
-            totalPollVotes > 0
-              ? Math.round((item.votes / totalPollVotes) * 100)
-              : 0;
+            totalPollVotes > 0 ? Math.round((item.votes / totalPollVotes) * 100) : 0;
 
           return (
             <div key={item.label}>
@@ -220,7 +277,10 @@ function PollResultsSummary() {
       </div>
       <p className="mt-4 text-center text-xs text-muted-foreground">
         Full breakdown on the{" "}
-        <Link href="/insights" className="text-primary underline-offset-2 hover:underline">
+        <Link
+          href="/insights"
+          className="text-primary underline-offset-2 hover:underline"
+        >
           insights page
         </Link>
         .
@@ -229,10 +289,17 @@ function PollResultsSummary() {
   );
 }
 
-export default function ResultsPage() {
+function ResultsPageContent() {
   const params = useParams();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const submissionId = params.submissionId as string;
+  const compareId = searchParams.get("compare");
+
   const submission = useQuery(api.submissions.getSubmission, {
+    id: submissionId as Id<"submissions">,
+  });
+  const benchmark = useQuery(api.submissions.getSubmissionBenchmark, {
     id: submissionId as Id<"submissions">,
   });
   const submitVote = useMutation(api.polls.submitPollVote);
@@ -247,13 +314,29 @@ export default function ResultsPage() {
   const [revealPhase, setRevealPhase] = useState(1);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showConnectionHint, setShowConnectionHint] = useState(false);
+  const [compareInput, setCompareInput] = useState(compareId ?? "");
+  const benchmarkTrackedRef = useRef(false);
+  const actionPlanTrackedRef = useRef(false);
+  const previousSubmissionId =
+    typeof window === "undefined" ? null : getPreviousSubmissionId(submissionId);
+
+  const previousSubmission = useQuery(
+    api.submissions.getSubmission,
+    previousSubmissionId ? { id: previousSubmissionId as Id<"submissions"> } : "skip"
+  );
+  const compareSubmission = useQuery(
+    api.submissions.getSubmission,
+    compareId && compareId !== submissionId
+      ? { id: compareId as Id<"submissions"> }
+      : "skip"
+  );
 
   useEffect(() => {
     if (!submission) return;
 
     events.resultViewed(submissionId, submission.score);
     if (typeof window !== "undefined") {
-      localStorage.setItem("latestSubmissionId", submissionId);
+      pushSubmissionHistory(submissionId);
       const completionKey = `test_completed:${submissionId}`;
       if (!sessionStorage.getItem(completionKey)) {
         events.testCompleted(submission.score, submission.category);
@@ -261,7 +344,6 @@ export default function ResultsPage() {
       }
     }
 
-    // Dramatic reveal sequence
     const t1 = setTimeout(() => setRevealPhase(2), 800);
     const t2 = setTimeout(() => {
       setRevealPhase(3);
@@ -281,43 +363,135 @@ export default function ResultsPage() {
     return () => clearTimeout(timer);
   }, [submission]);
 
+  useEffect(() => {
+    if (!benchmark || benchmarkTrackedRef.current) return;
+    events.benchmarkViewed();
+    benchmarkTrackedRef.current = true;
+  }, [benchmark]);
+
+  useEffect(() => {
+    if (!submission || actionPlanTrackedRef.current || revealPhase < 3) return;
+    events.actionPlanViewed();
+    actionPlanTrackedRef.current = true;
+  }, [revealPhase, submission]);
+
+  useEffect(() => {
+    if (!submission || !previousSubmission || previousSubmission === null) return;
+    events.retakeDetected(submission.score - previousSubmission.score);
+  }, [previousSubmission, submission]);
+
+  useEffect(() => {
+    if (!compareId || compareId === submissionId) return;
+    events.compareOpened();
+  }, [compareId, submissionId]);
+
   const handleCopy = useCallback(() => {
-    const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
-    navigator.clipboard.writeText(`${siteUrl}/results/${submissionId}`);
+    if (typeof window === "undefined") return;
+    navigator.clipboard.writeText(window.location.href);
     setToastMsg("Link copied to clipboard!");
     events.copyLinkClicked();
-  }, [submissionId]);
+    if (compareId) {
+      events.compareShared();
+    }
+  }, [compareId]);
 
   const handleShareX = useCallback(() => {
-    if (!submission) return;
-    const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
-    const shareText = `I scored ${submission.score}/100 on the AI Adaptability Index — ${submission.category}. How AI-ready is your dev workflow?`;
+    if (!submission || typeof window === "undefined") return;
+
+    const topPercentile = benchmark
+      ? `top ${toTopPercentile(benchmark.overallPercentile)}% overall`
+      : submission.category;
+    const shareText = `I scored ${submission.score}/100 on the AI Adaptability Index — ${topPercentile}, archetype ${submission.archetype.name}. How AI-ready is your dev workflow?`;
+    const url = window.location.href;
     events.shareClicked("x");
+    if (compareId) {
+      events.compareShared();
+    }
     window.open(
-      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(`${siteUrl}/results/${submissionId}`)}`,
+      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`,
       "_blank"
     );
-  }, [submission, submissionId]);
+  }, [benchmark, compareId, submission]);
+
+  const handleCompareApply = useCallback(() => {
+    const candidate = extractSubmissionId(compareInput);
+    if (!candidate) {
+      setToastMsg("Paste a result link or submission ID first.");
+      return;
+    }
+
+    if (candidate === submissionId) {
+      router.replace(`/results/${submissionId}`);
+      setToastMsg("Compare mode cleared.");
+      return;
+    }
+
+    router.replace(`/results/${submissionId}?compare=${candidate}`);
+  }, [compareInput, router, submissionId]);
 
   const handlePollSubmit = async () => {
     if (!selectedPollAnswer) return;
     try {
-      await submitVote({ submissionId: submissionId as Id<"submissions">, answer: selectedPollAnswer });
+      await submitVote({
+        submissionId: submissionId as Id<"submissions">,
+        answer: selectedPollAnswer,
+      });
       setPollSubmitted(true);
       setVoteError(null);
       events.pollSubmitted(selectedPollAnswer);
       setToastMsg("Vote submitted! Thanks for sharing your opinion.");
-    } catch (e) {
-      setVoteError(e instanceof Error ? e.message : "Failed to submit vote");
+    } catch (error) {
+      setVoteError(error instanceof Error ? error.message : "Failed to submit vote");
     }
   };
+
+  const deltaSummary = useMemo(() => {
+    if (!submission || !previousSubmission || previousSubmission === null) return null;
+
+    const previousBreakdown = Object.fromEntries(
+      previousSubmission.breakdown.map((item) => [item.name, item.score])
+    );
+    const topChanges = submission.breakdown
+      .map((item) => ({
+        name: item.name,
+        delta: item.score - (previousBreakdown[item.name] ?? 0),
+      }))
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+      .slice(0, 3);
+
+    return {
+      scoreDelta: submission.score - previousSubmission.score,
+      categoryChanged: submission.category !== previousSubmission.category,
+      topChanges,
+    };
+  }, [previousSubmission, submission]);
+
+  const compareRows = useMemo(() => {
+    if (!submission || !compareSubmission || compareSubmission === null) return [];
+    const compareBreakdown = Object.fromEntries(
+      compareSubmission.breakdown.map((item) => [item.name, item.score])
+    );
+    return submission.breakdown.map((item) => ({
+      name: item.name,
+      current: item.score,
+      other: compareBreakdown[item.name] ?? 0,
+      delta: item.score - (compareBreakdown[item.name] ?? 0),
+    }));
+  }, [compareSubmission, submission]);
 
   if (submission === undefined) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
         <div className="gradient-mesh absolute inset-0 opacity-30" />
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10 flex flex-col items-center gap-4">
-          <motion.div animate={{ rotate: 360 }} transition={{ duration: 2, repeat: Infinity, ease: "linear" }}>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="relative z-10 flex flex-col items-center gap-4"
+        >
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+          >
             <Sparkles className="h-10 w-10 text-primary" />
           </motion.div>
           <p className="text-sm text-muted-foreground">Loading your results...</p>
@@ -348,7 +522,9 @@ export default function ResultsPage() {
           <h1 className="text-2xl font-bold">Result not found</h1>
           <p className="mt-2 text-muted-foreground">This submission doesn&apos;t exist.</p>
           <Link href="/test" className="mt-6 inline-block">
-            <Button className="gap-2 rounded-xl"><Zap className="h-4 w-4" /> Take the test</Button>
+            <Button className="gap-2 rounded-xl">
+              <Zap className="h-4 w-4" /> Take the test
+            </Button>
           </Link>
         </div>
       </div>
@@ -361,21 +537,30 @@ export default function ResultsPage() {
     (submission.preferredPerspective as Perspective | undefined) ??
     "Balanced";
   const verdict = getVerdict(submission.score, submission.category, activePerspective);
+  const overallTopPercentile = benchmark
+    ? toTopPercentile(benchmark.overallPercentile)
+    : null;
 
   return (
     <div className="min-h-screen bg-background">
       <Confetti active={showConfetti} />
-      <Toast message={toastMsg || ""} visible={!!toastMsg} onClose={() => setToastMsg(null)} />
+      <Toast
+        message={toastMsg || ""}
+        visible={!!toastMsg}
+        onClose={() => setToastMsg(null)}
+      />
       <ScoreParticles score={submission.score} />
 
       <div className="gradient-mesh absolute inset-0 opacity-20" />
       <div className="grid-bg absolute inset-0 opacity-30" />
 
-      {/* Nav */}
       <nav className="relative z-10">
         <div className="glass border-b border-white/5">
-          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
-            <Link href="/" className="flex items-center gap-2 font-mono text-sm font-bold tracking-tight">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+            <Link
+              href="/"
+              className="flex items-center gap-2 font-mono text-sm font-bold tracking-tight"
+            >
               <Sparkles className="h-4 w-4 text-primary" />
               {SITE_NAME}
             </Link>
@@ -386,7 +571,11 @@ export default function ResultsPage() {
                 </Button>
               </Link>
               <Link href="/test">
-                <Button size="sm" variant="outline" className="gap-1.5 rounded-xl border-white/10">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 rounded-xl border-white/10"
+                >
                   <RotateCcw className="h-3.5 w-3.5" /> Retake
                 </Button>
               </Link>
@@ -395,270 +584,569 @@ export default function ResultsPage() {
         </div>
       </nav>
 
-      <div className="relative z-10 mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        {/* Score reveal */}
+      <div className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="mb-10 text-center"
+          className="mb-10 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]"
         >
-          <ScoreRing score={submission.score} />
+          <div className="glass-card rounded-[32px] p-8 text-center lg:text-left">
+            <div className="flex justify-center lg:justify-start">
+              <ScoreRing score={submission.score} />
+            </div>
+
+            <AnimatePresence>
+              {revealPhase >= 2 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 15, filter: "blur(8px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  transition={{ duration: 0.6 }}
+                >
+                  <motion.div
+                    className="category-badge mx-auto mt-6 inline-flex items-center gap-2 rounded-full bg-white/5 px-5 py-2.5 lg:mx-0"
+                    initial={{ scale: 0.8 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 300, delay: 0.2 }}
+                  >
+                    <motion.span
+                      className="text-xl"
+                      animate={{ rotate: [0, -10, 10, 0] }}
+                      transition={{ duration: 0.5, delay: 0.5 }}
+                    >
+                      {getCategoryEmoji(submission.category)}
+                    </motion.span>
+                    <span className="text-lg font-bold">{submission.category}</span>
+                  </motion.div>
+
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Your AI Adaptability Index
+                  </p>
+
+                  <div className="mt-6 rounded-3xl border border-white/8 bg-white/[0.03] p-6 text-left">
+                    <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                      <Radar className="h-3.5 w-3.5" />
+                      Archetype
+                    </div>
+                    <h2 className="text-2xl font-bold">{submission.archetype.name}</h2>
+                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                      {submission.archetype.description}
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      {submission.badges.map((badge) => (
+                        <span
+                          key={badge.label}
+                          className="rounded-full border border-white/8 bg-white/[0.04] px-3 py-1.5 text-xs font-medium"
+                          title={badge.detail}
+                        >
+                          {badge.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
           <AnimatePresence>
-            {revealPhase >= 2 && (
+            {revealPhase >= 3 && (
               <motion.div
-                initial={{ opacity: 0, y: 15, filter: "blur(8px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                transition={{ duration: 0.6 }}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45 }}
+                className="space-y-5"
               >
-                {/* Category badge */}
-                <motion.div
-                  className="category-badge mx-auto mt-6 inline-flex items-center gap-2 rounded-full bg-white/5 px-5 py-2.5"
-                  initial={{ scale: 0.8 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 300, delay: 0.2 }}
-                >
-                  <motion.span
-                    className="text-xl"
-                    animate={{ rotate: [0, -10, 10, 0] }}
-                    transition={{ duration: 0.5, delay: 0.5 }}
-                  >
-                    {getCategoryEmoji(submission.category)}
-                  </motion.span>
-                  <span className="text-lg font-bold">{submission.category}</span>
-                </motion.div>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Your AI Adaptability Index
-                </p>
+                <div className="glass-card rounded-[28px] p-7">
+                  <div className="mb-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                    Benchmark snapshot
+                  </div>
+                  {benchmark ? (
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+                        <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                          Overall
+                        </div>
+                        <div className="mt-2 flex items-baseline gap-2">
+                          <span className="text-3xl font-bold">
+                            Top {overallTopPercentile}%
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {formatAverageDelta(submission.score, benchmark.overallAverage, "global")}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+                        <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                          Your role
+                        </div>
+                        <div className="mt-2 text-3xl font-bold">
+                          {benchmark.roleCount >= BENCHMARK_MIN_COHORT_SIZE &&
+                          benchmark.rolePercentile !== null
+                            ? `Top ${toTopPercentile(benchmark.rolePercentile)}%`
+                            : "Small cohort"}
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {benchmark.roleCount >= BENCHMARK_MIN_COHORT_SIZE
+                            ? formatAverageDelta(submission.score, benchmark.roleAverage, "role")
+                            : "Need a few more comparable submissions before we call this confidently."}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+                        <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                          Experience band
+                        </div>
+                        <div className="mt-2 text-3xl font-bold">
+                          {benchmark.experienceCount >= BENCHMARK_MIN_COHORT_SIZE &&
+                          benchmark.experiencePercentile !== null
+                            ? `Top ${toTopPercentile(benchmark.experiencePercentile)}%`
+                            : "Small cohort"}
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {benchmark.experienceCount >= BENCHMARK_MIN_COHORT_SIZE
+                            ? formatAverageDelta(
+                                submission.score,
+                                benchmark.experienceAverage,
+                                "experience"
+                              )
+                            : "Need a few more peers in this experience band before ranking it."}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Loading benchmark data...</p>
+                  )}
+                </div>
+
+                {deltaSummary && (
+                  <div className="glass-card rounded-[28px] p-7">
+                    <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                      <TrendingUp className="h-3.5 w-3.5" />
+                      Retake delta
+                    </div>
+                    <div className="flex items-end gap-3">
+                      <span className="text-4xl font-bold tabular-nums">
+                        {deltaSummary.scoreDelta >= 0 ? "+" : ""}
+                        {deltaSummary.scoreDelta}
+                      </span>
+                      <span className="pb-1 text-sm text-muted-foreground">
+                        since your previous result
+                      </span>
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      {deltaSummary.topChanges.map((item) => (
+                        <div
+                          key={item.name}
+                          className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3 text-sm"
+                        >
+                          <span>{item.name}</span>
+                          <span
+                            className={`font-mono ${
+                              item.delta > 0
+                                ? "text-emerald-400"
+                                : item.delta < 0
+                                  ? "text-amber-300"
+                                  : "text-muted-foreground"
+                            }`}
+                          >
+                            {item.delta >= 0 ? "+" : ""}
+                            {item.delta}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
         </motion.div>
 
-        {/* Perspective switcher - appears after reveal */}
         <AnimatePresence>
           {revealPhase >= 3 && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
+              className="space-y-8"
             >
-              <div className="mb-6 flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-white/[0.03] p-1.5">
-                {PERSPECTIVE_OPTIONS.map((p) => (
+              <div className="flex flex-wrap items-center justify-center gap-1 rounded-2xl bg-white/[0.03] p-1.5">
+                {PERSPECTIVE_OPTIONS.map((perspective) => (
                   <PerspectiveChip
-                    key={p}
-                    label={p}
-                    active={activePerspective === p}
+                    key={perspective}
+                    label={perspective}
+                    active={activePerspective === perspective}
                     onClick={() => {
-                      setSelectedPerspective(p);
-                      events.perspectiveSwitched(p);
+                      setSelectedPerspective(perspective);
+                      events.perspectiveSwitched(perspective);
                     }}
                   />
                 ))}
               </div>
 
-              {/* Verdict card */}
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activePerspective}
-                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -12, scale: 0.98 }}
-                  transition={{ duration: 0.25 }}
-                  className="glass-card rounded-2xl p-8"
-                >
-                  <div className="mb-1 text-xs font-medium uppercase tracking-widest text-primary/60">
-                    {activePerspective} perspective
-                  </div>
-                  <h3 className="text-xl font-bold">{verdict.shortHeadline}</h3>
-                  <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                    {verdict.verdictParagraph}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Breakdown */}
-              <div className="mt-8">
-                <button
-                  onClick={() => setShowBreakdown(!showBreakdown)}
-                  className="group flex w-full items-center justify-between rounded-xl bg-white/[0.03] px-6 py-4 text-left transition-colors hover:bg-white/[0.05]"
-                >
-                  <div>
-                    <h3 className="font-semibold">Score Breakdown</h3>
-                    <p className="text-xs text-muted-foreground">
-                      How we calculated your {submission.score}
-                    </p>
-                  </div>
-                  <motion.div
-                    animate={{ rotate: showBreakdown ? 180 : 0 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                  </motion.div>
-                </button>
-
-                <AnimatePresence>
-                  {showBreakdown && (
+              <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+                <div className="space-y-8">
+                  <AnimatePresence mode="wait">
                     <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.3 }}
-                      className="overflow-hidden"
+                      key={activePerspective}
+                      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                      transition={{ duration: 0.25 }}
+                      className="glass-card rounded-[28px] p-8"
                     >
-                      <div className="mt-3 space-y-2.5">
-                        {submission.breakdown.map((dim, i) => (
-                          <motion.div
-                            key={dim.name}
-                            initial={{ opacity: 0, x: -20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.08 }}
-                            whileHover={{ scale: 1.01, x: 4 }}
-                            className="glass-card cursor-default rounded-xl p-5"
-                          >
-                            <div className="mb-3 flex items-center justify-between">
-                              <div>
-                                <span className="text-sm font-semibold">{dim.name}</span>
-                                <span className="ml-2 rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                  {Math.round(dim.weight * 100)}%
-                                </span>
-                              </div>
-                              <motion.span
-                                className="font-mono text-lg font-bold text-primary"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ delay: 0.3 + i * 0.08 }}
-                              >
-                                {dim.score}
-                              </motion.span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-white/5">
-                              <motion.div
-                                className="h-full rounded-full bg-gradient-to-r from-primary/80 to-primary"
-                                initial={{ width: 0 }}
-                                animate={{ width: `${dim.score}%` }}
-                                transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 + i * 0.08 }}
-                              />
-                            </div>
-                            <p className="mt-2 text-xs text-muted-foreground/60">{dim.description}</p>
-                          </motion.div>
-                        ))}
+                      <div className="mb-1 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                        {activePerspective} perspective
                       </div>
-
-                      <div className="mt-4 rounded-xl bg-white/[0.02] p-5 text-xs leading-relaxed text-muted-foreground/50">
-                        <strong className="text-muted-foreground/70">How it works:</strong>{" "}
-                        Each dimension is scored 0–100, multiplied by its weight, summed, and clamped to 0–100
-                        with ±3 deterministic variance.
-                      </div>
+                      <h3 className="text-2xl font-bold">{verdict.shortHeadline}</h3>
+                      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                        {verdict.verdictParagraph}
+                      </p>
                     </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                  </AnimatePresence>
 
-              {/* Poll */}
-              <div className="mt-8">
-                {!showPoll && !hasPollVote ? (
-                  <motion.button
-                    onClick={() => { setShowPoll(true); events.pollOpened(); }}
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
-                    className="group flex w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-5 text-sm text-muted-foreground transition-all hover:border-primary/30 hover:bg-primary/5 hover:text-foreground"
-                  >
-                    <ThumbsDown className="h-4 w-4 transition-transform group-hover:-rotate-12" />
-                    <span>
-                      Disagree with your score?{" "}
-                      <span className="font-medium text-primary">Share your take</span>
-                    </span>
-                  </motion.button>
-                ) : hasPollVote ? (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ type: "spring", stiffness: 300 }}
-                    className="glass-card rounded-2xl p-6"
-                  >
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 500, delay: 0.2 }}
-                      className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10"
-                    >
-                      <PartyPopper className="h-6 w-6 text-emerald-400" />
-                    </motion.div>
-                    <p className="text-center font-semibold">Thanks for voting!</p>
-                    <ClientErrorBoundary
-                      fallback={
-                        <p className="mt-4 text-center text-xs text-muted-foreground">
-                          Live poll snapshot is temporarily unavailable. You can still view the rest
-                          of your result and revisit the insights page once aggregate data recovers.
-                        </p>
-                      }
-                    >
-                      <PollResultsSummary />
-                    </ClientErrorBoundary>
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="glass-card rounded-2xl p-6"
-                  >
-                    <h4 className="mb-1 text-lg font-bold">Quick poll</h4>
-                    <p className="mb-5 text-sm text-muted-foreground">
-                      What do you think AI will do to developer roles?
-                    </p>
-                    <div className="space-y-2">
-                      {POLL_OPTIONS.map((option) => (
-                        <motion.button
-                          key={option}
-                          onClick={() => setSelectedPollAnswer(option)}
-                          whileHover={{ scale: 1.01 }}
-                          whileTap={{ scale: 0.99 }}
-                          className={`option-card flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm ${
-                            selectedPollAnswer === option ? "selected" : "border-white/8"
-                          }`}
+                  <div className="glass-card rounded-[28px] p-8">
+                    <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Fastest ways to improve
+                    </div>
+                    <div className="space-y-3">
+                      {submission.recommendations.map((recommendation, index) => (
+                        <motion.div
+                          key={recommendation.title}
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.08 }}
+                          className="rounded-2xl border border-white/8 bg-white/[0.03] p-4"
                         >
-                          <div className={`h-4 w-4 shrink-0 rounded-full border-2 transition-all ${
-                            selectedPollAnswer === option
-                              ? "border-primary bg-primary shadow-lg shadow-primary/30"
-                              : "border-white/20"
-                          }`} />
-                          <span className="relative z-10">{option}</span>
-                        </motion.button>
+                          <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                            {recommendation.dimension}
+                          </div>
+                          <h4 className="mt-2 font-semibold">{recommendation.title}</h4>
+                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            {recommendation.detail}
+                          </p>
+                        </motion.div>
                       ))}
                     </div>
-                    {voteError && <p className="mt-3 text-xs text-destructive">{voteError}</p>}
-                    <Button onClick={handlePollSubmit} disabled={!selectedPollAnswer} className="mt-5 w-full rounded-xl ripple-container" size="sm">
-                      Submit vote
-                    </Button>
-                  </motion.div>
-                )}
-              </div>
+                  </div>
 
-              {/* Share */}
-              <div className="mt-8 glass-card rounded-2xl p-6">
-                <h3 className="mb-4 font-semibold">Share your results</h3>
-                <div className="flex flex-col gap-3 sm:flex-row">
-                  <MagneticButton className="flex-1" strength={0.2}>
-                    <Button onClick={handleShareX} variant="outline" className="w-full gap-2 rounded-xl border-white/10 hover:bg-white/5 ripple-container">
-                      <ExternalLink className="h-4 w-4" /> Share on X
-                    </Button>
-                  </MagneticButton>
-                  <MagneticButton className="flex-1" strength={0.2}>
-                    <Button onClick={handleCopy} variant="outline" className="w-full gap-2 rounded-xl border-white/10 hover:bg-white/5 ripple-container">
-                      <Copy className="h-4 w-4" /> Copy link
-                    </Button>
-                  </MagneticButton>
+                  <div className="glass-card rounded-[28px] p-8">
+                    <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                      <Swords className="h-3.5 w-3.5" />
+                      Compare with a friend
+                    </div>
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      Paste another result link or ID to compare both profiles side by side.
+                    </p>
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <Input
+                        value={compareInput}
+                        onChange={(event) => setCompareInput(event.target.value)}
+                        placeholder="Paste a result link or submission ID"
+                        className="h-11 rounded-2xl border-white/10 bg-white/[0.02]"
+                      />
+                      <Button
+                        onClick={handleCompareApply}
+                        className="h-11 rounded-2xl px-5"
+                        variant="outline"
+                      >
+                        <Search className="mr-2 h-4 w-4" />
+                        Compare
+                      </Button>
+                    </div>
+
+                    {compareId && compareSubmission === null && (
+                      <p className="mt-3 text-sm text-amber-300">
+                        Could not find that comparison result.
+                      </p>
+                    )}
+
+                    {compareSubmission && compareSubmission !== null && (
+                      <div className="mt-6 space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+                            <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                              You
+                            </div>
+                            <div className="mt-2 text-3xl font-bold">{submission.score}</div>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                              {submission.archetype.name}
+                            </p>
+                          </div>
+                          <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+                            <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                              Compare target
+                            </div>
+                            <div className="mt-2 text-3xl font-bold">
+                              {compareSubmission.score}
+                            </div>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                              {compareSubmission.archetype.name}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-3xl border border-white/8 bg-white/[0.03] p-4">
+                          <div className="mb-4 text-xs font-medium uppercase tracking-[0.22em] text-primary/60">
+                            Breakdown delta
+                          </div>
+                          <div className="space-y-3">
+                            {compareRows.map((row) => (
+                              <div key={row.name}>
+                                <div className="mb-1 flex items-center justify-between text-sm">
+                                  <span>{row.name}</span>
+                                  <span className="font-mono text-xs">
+                                    {row.current} vs {row.other}
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-white/5">
+                                  <motion.div
+                                    className={`h-full rounded-full ${
+                                      row.delta >= 0
+                                        ? "bg-gradient-to-r from-emerald-400 to-cyan-400"
+                                        : "bg-gradient-to-r from-amber-400 to-rose-400"
+                                    }`}
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${Math.max(Math.abs(row.delta) * 4, 6)}%` }}
+                                    transition={{ duration: 0.5 }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-8">
+                  <div className="glass-card rounded-[28px] p-8">
+                    <button
+                      onClick={() => setShowBreakdown((value) => !value)}
+                      className="group flex w-full items-center justify-between text-left"
+                    >
+                      <div>
+                        <div className="text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                          Score breakdown
+                        </div>
+                        <h3 className="mt-2 text-xl font-bold">
+                          What helped and what held you back
+                        </h3>
+                      </div>
+                      <motion.div
+                        animate={{ rotate: showBreakdown ? 180 : 0 }}
+                        transition={{ duration: 0.3 }}
+                      >
+                        <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                      </motion.div>
+                    </button>
+
+                    <AnimatePresence>
+                      {showBreakdown && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.3 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="mt-5 space-y-3">
+                            {submission.breakdown.map((dimension, index) => (
+                              <motion.div
+                                key={dimension.name}
+                                initial={{ opacity: 0, x: -20 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                transition={{ delay: index * 0.08 }}
+                                className="rounded-2xl border border-white/8 bg-white/[0.03] p-5"
+                              >
+                                <div className="mb-3 flex items-center justify-between">
+                                  <div>
+                                    <span className="text-sm font-semibold">
+                                      {dimension.name}
+                                    </span>
+                                    <span className="ml-2 rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                      {Math.round(dimension.weight * 100)}%
+                                    </span>
+                                  </div>
+                                  <span className="font-mono text-lg font-bold text-primary">
+                                    {dimension.score}
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-white/5">
+                                  <motion.div
+                                    className="h-full rounded-full bg-gradient-to-r from-primary/80 to-primary"
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${dimension.score}%` }}
+                                    transition={{
+                                      duration: 0.8,
+                                      ease: "easeOut",
+                                      delay: 0.2 + index * 0.06,
+                                    }}
+                                  />
+                                </div>
+                                <p className="mt-2 text-xs leading-relaxed text-muted-foreground/60">
+                                  {dimension.description}
+                                </p>
+                              </motion.div>
+                            ))}
+                          </div>
+
+                          <div className="mt-4 rounded-2xl bg-white/[0.02] p-5 text-xs leading-relaxed text-muted-foreground/50">
+                            <strong className="text-muted-foreground/70">How it works:</strong>{" "}
+                            each dimension is scored 0-100, weighted, summed, and lightly varied
+                            with deterministic ±3 noise so identical habits still feel less robotic.
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="glass-card rounded-[28px] p-8">
+                    <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
+                      <Trophy className="h-3.5 w-3.5" />
+                      Share your result
+                    </div>
+                    <div className="mb-5 rounded-3xl border border-white/8 bg-white/[0.03] p-5">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                        Share angle
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        {benchmark
+                          ? `You are ${submission.category.toLowerCase()}, ${submission.archetype.name.toLowerCase()}, and top ${overallTopPercentile}% overall.`
+                          : `${submission.category}. ${submission.archetype.name}.`}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <MagneticButton className="flex-1" strength={0.2}>
+                        <Button
+                          onClick={handleShareX}
+                          variant="outline"
+                          className="w-full gap-2 rounded-xl border-white/10 hover:bg-white/5 ripple-container"
+                        >
+                          <ExternalLink className="h-4 w-4" /> Share on X
+                        </Button>
+                      </MagneticButton>
+                      <MagneticButton className="flex-1" strength={0.2}>
+                        <Button
+                          onClick={handleCopy}
+                          variant="outline"
+                          className="w-full gap-2 rounded-xl border-white/10 hover:bg-white/5 ripple-container"
+                        >
+                          <Copy className="h-4 w-4" /> Copy link
+                        </Button>
+                      </MagneticButton>
+                    </div>
+                  </div>
+
+                  <div>
+                    {!showPoll && !hasPollVote ? (
+                      <motion.button
+                        onClick={() => {
+                          setShowPoll(true);
+                          events.pollOpened();
+                        }}
+                        whileHover={{ scale: 1.01 }}
+                        whileTap={{ scale: 0.99 }}
+                        className="group flex w-full items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-5 text-sm text-muted-foreground transition-all hover:border-primary/30 hover:bg-primary/5 hover:text-foreground"
+                      >
+                        <ThumbsDown className="h-4 w-4 transition-transform group-hover:-rotate-12" />
+                        <span>
+                          Disagree with your score?{" "}
+                          <span className="font-medium text-primary">Share your take</span>
+                        </span>
+                      </motion.button>
+                    ) : hasPollVote ? (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ type: "spring", stiffness: 300 }}
+                        className="glass-card rounded-2xl p-6"
+                      >
+                        <motion.div
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: "spring", stiffness: 500, delay: 0.2 }}
+                          className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10"
+                        >
+                          <PartyPopper className="h-6 w-6 text-emerald-400" />
+                        </motion.div>
+                        <p className="text-center font-semibold">Thanks for voting!</p>
+                        <ClientErrorBoundary
+                          fallback={
+                            <p className="mt-4 text-center text-xs text-muted-foreground">
+                              Live poll snapshot is temporarily unavailable. You can still view the
+                              rest of your result and revisit the insights page once aggregate data
+                              recovers.
+                            </p>
+                          }
+                        >
+                          <PollResultsSummary />
+                        </ClientErrorBoundary>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="glass-card rounded-2xl p-6"
+                      >
+                        <h4 className="mb-1 text-lg font-bold">Quick poll</h4>
+                        <p className="mb-5 text-sm text-muted-foreground">
+                          What do you think AI will do to developer roles?
+                        </p>
+                        <div className="space-y-2">
+                          {POLL_OPTIONS.map((option) => (
+                            <motion.button
+                              key={option}
+                              onClick={() => setSelectedPollAnswer(option)}
+                              whileHover={{ scale: 1.01 }}
+                              whileTap={{ scale: 0.99 }}
+                              className={`option-card flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm ${
+                                selectedPollAnswer === option
+                                  ? "selected"
+                                  : "border-white/8"
+                              }`}
+                            >
+                              <div
+                                className={`h-4 w-4 shrink-0 rounded-full border-2 transition-all ${
+                                  selectedPollAnswer === option
+                                    ? "border-primary bg-primary shadow-lg shadow-primary/30"
+                                    : "border-white/20"
+                                }`}
+                              />
+                              <span className="relative z-10">{option}</span>
+                            </motion.button>
+                          ))}
+                        </div>
+                        {voteError && (
+                          <p className="mt-3 text-xs text-destructive">{voteError}</p>
+                        )}
+                        <Button
+                          onClick={handlePollSubmit}
+                          disabled={!selectedPollAnswer}
+                          className="mt-5 w-full rounded-xl ripple-container"
+                          size="sm"
+                        >
+                          Submit vote
+                        </Button>
+                      </motion.div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Footer nav */}
               <div className="mt-12 flex items-center justify-between text-sm">
-                <Link href="/" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors">
+                <Link
+                  href="/"
+                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                >
                   <ArrowLeft className="h-4 w-4" /> Home
                 </Link>
-                <Link href="/insights" className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors">
+                <Link
+                  href="/insights"
+                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                >
                   View insights <Share2 className="h-4 w-4" />
                 </Link>
               </div>
@@ -671,5 +1159,13 @@ export default function ResultsPage() {
         </AnimatePresence>
       </div>
     </div>
+  );
+}
+
+export default function ResultsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <ResultsPageContent />
+    </Suspense>
   );
 }
