@@ -360,51 +360,51 @@ export function buildRecommendations(
       case "AI Integration Depth":
         return {
           dimension: dimension.name,
-          title: "Promote one AI workflow to a default habit",
+          title: "Turn one AI use case into a weekly default",
           detail:
             inputs.aiFrequency === "Never" || inputs.aiFrequency === "Monthly"
-              ? "Pick one safe use case this week, like bug triage or test drafting, and use it end-to-end twice."
-              : "Move one repeated workflow beyond prompting into a documented loop with tests, docs, or review checklists.",
+              ? "Start with one low-risk workflow this week, such as bug triage or test drafting, and run it end to end twice."
+              : "Take one repeatable workflow beyond ad hoc prompts and turn it into a documented loop with tests, docs, or review checks.",
         };
       case "Learning Velocity":
         return {
           dimension: dimension.name,
-          title: "Turn learning into shipped feedback",
+          title: "Convert learning into shipped feedback faster",
           detail:
             inputs.scenarioLearning === "Skim articles when I have spare time"
-              ? "Replace passive reading with a small real experiment and write down what changed in your workflow."
-              : "Keep a short build log for one AI-assisted experiment each week so your learning compounds instead of resetting.",
+              ? "Replace one passive reading session this week with a small real experiment and write down what changed in your workflow."
+              : "Keep a short build log for one AI-assisted experiment each week so lessons compound instead of resetting.",
         };
       case "Automation Mindset":
         return {
           dimension: dimension.name,
-          title: "Automate the next recurring annoyance",
+          title: "Eliminate the next recurring time drain",
           detail:
             inputs.scenarioAutomation === "Do it manually every time"
-              ? "Choose a weekly paper-cut and replace it with a script, prompt template, or reusable checklist before Friday."
-              : "Take one script you already use and package it so your team can reuse it without you."
+              ? "Choose one weekly paper-cut and replace it with a script, prompt template, or reusable checklist before the week ends."
+              : "Take one automation you already use for yourself and package it so the rest of the team can run it without you."
         };
       case "Stack Modernity":
         return {
           dimension: dimension.name,
-          title: "Add one higher-leverage tool to your stack",
+          title: "Modernize one part of your delivery surface",
           detail:
-            "Try one AI-friendly layer you do not use today, such as TypeScript-first tooling, infra automation, or better observability."
+            "Adopt one higher-leverage layer you do not use today, such as stronger typing, infra automation, or better observability."
         };
       case "Skill Resilience":
         return {
           dimension: dimension.name,
-          title: "Practice the parts AI cannot fully own",
+          title: "Strengthen the judgment layer AI cannot replace",
           detail:
-            "Focus on root-cause analysis, architecture tradeoffs, and validation discipline so AI accelerates you without replacing your judgment."
+            "Spend more time on root-cause analysis, architecture tradeoffs, and validation discipline so AI amplifies your output without weakening your judgment."
         };
       case "Role Adaptability":
       default:
         return {
           dimension: dimension.name,
-          title: "Expand your leverage surface area",
+          title: "Widen the part of the system you can influence",
           detail:
-            "Own one adjacent responsibility this month, such as tests, docs, incident response, or automation, so your role compounds with AI rather than narrowing around it."
+            "Own one adjacent responsibility this month, such as tests, docs, incident response, or automation, so your role compounds with AI instead of narrowing around a single lane."
         };
     }
   });
@@ -429,21 +429,21 @@ export function deriveArchetype(
   ) {
     return {
       name: "Workflow Hacker",
-      description: "You think in loops, systems, and reusable leverage instead of one-off effort.",
+      description: "You default to systems, loops, and reusable leverage instead of solving the same problem twice.",
     };
   }
 
   if (learning >= 84 && score < 85) {
     return {
       name: "AI Sprinter",
-      description: "You learn and adapt fast, and a little more workflow depth would move you up quickly.",
+      description: "You adapt quickly and pick up new workflows fast; a little more depth would move you up the ladder in a hurry.",
     };
   }
 
   if (resilience >= 82 && roleAdaptability >= 68) {
     return {
       name: "Systems Brain",
-      description: "Your edge is judgment under ambiguity, not just tool fluency, which makes your skills harder to commoditize.",
+      description: "Your edge is judgment under ambiguity, not just tool fluency, which makes your work harder to commoditize.",
     };
   }
 
@@ -453,20 +453,20 @@ export function deriveArchetype(
   ) {
     return {
       name: "Late Bloomer",
-      description: "You have the ingredients to adapt well, but your habits have not fully caught up yet.",
+      description: "You have real upside, but your day-to-day habits have not fully caught up to your potential yet.",
     };
   }
 
   if (score >= 76) {
     return {
       name: "AI Operator",
-      description: "You are already compounding AI with delivery habits that feel operational instead of experimental.",
+      description: "You already combine AI with delivery habits that feel operational, reliable, and repeatable.",
     };
   }
 
   return {
     name: "Pragmatic Adapter",
-    description: "You are building useful AI habits, but your next gains will come from consistency and workflow depth.",
+    description: "You are building useful AI habits, and your next gains will come from consistency, confidence, and workflow depth.",
   };
 }
 
@@ -481,7 +481,7 @@ export function deriveBadges(
   if (inputs.aiFrequency === "Daily" || inputs.aiFrequency === "Multiple times/day") {
     candidates.push({
       label: "Daily Driver",
-      detail: "AI already shows up in your regular workflow instead of living on the sidelines.",
+      detail: "AI already shows up in your regular workflow instead of sitting on the sidelines.",
       priority: 100,
     });
   }
@@ -489,7 +489,7 @@ export function deriveBadges(
   if ((dimensions["Automation Mindset"]?.score ?? 0) >= 82) {
     candidates.push({
       label: "Automation Instinct",
-      detail: "You notice repeated drag quickly and convert it into reusable leverage.",
+      detail: "You notice repeated drag quickly and turn it into reusable leverage.",
       priority: 95,
     });
   }
@@ -497,7 +497,7 @@ export function deriveBadges(
   if ((dimensions["Stack Modernity"]?.score ?? 0) >= 84) {
     candidates.push({
       label: "Stack Modernist",
-      detail: "Your toolchain is already pointed toward modern, AI-friendly workflows.",
+      detail: "Your toolchain is already pointed toward modern, AI-friendly delivery workflows.",
       priority: 85,
     });
   }
@@ -505,7 +505,7 @@ export function deriveBadges(
   if ((dimensions["Learning Velocity"]?.score ?? 0) >= 84) {
     candidates.push({
       label: "Learning Loop",
-      detail: "You close the gap between curiosity and execution faster than most developers.",
+      detail: "You close the gap between curiosity and execution faster than most developers do.",
       priority: 92,
     });
   }
@@ -516,7 +516,7 @@ export function deriveBadges(
   ) {
     candidates.push({
       label: "Systems Thinker",
-      detail: "You use AI to widen context, not just autocomplete syntax.",
+      detail: "You use AI to widen context and improve decisions, not just autocomplete syntax.",
       priority: 78,
     });
   }
@@ -524,7 +524,7 @@ export function deriveBadges(
   if (score >= 85) {
     candidates.push({
       label: "High Leverage",
-      detail: "Your workflow already compounds AI, learning, and delivery habits into real output.",
+      detail: "Your workflow already compounds AI, learning, and delivery habits into visible output.",
       priority: 88,
     });
   }

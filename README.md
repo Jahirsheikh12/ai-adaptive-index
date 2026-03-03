@@ -18,11 +18,14 @@ A thoughtful tech experiment by **Jahir** measuring developer adaptability in th
 ## Features
 
 - Multi-step assessment (`/test`) with progress bar and animations
+- Adaptive assessment flow with scenario-based questions
 - Deterministic scoring engine (0–100) with explainable breakdown
+- Personalized recommendations, archetypes, and badges
 - Shareable results URL (`/results/[submissionId]`)
+- Benchmark comparisons, retake deltas, and friend compare mode
 - Perspective views: Balanced, Optimistic, Realist, Brutal, Corporate, Meme
 - Debate poll (one vote per submission, server-enforced)
-- Public insights dashboard (`/insights`) with real-time aggregates
+- Public insights dashboard (`/insights`) with real-time aggregates and cohort filters
 - Dynamic OG preview images per result
 - PostHog event tracking
 
@@ -69,6 +72,10 @@ Open [http://localhost:3000](http://localhost:3000).
 ### 5. Run Convex in parallel
 
 Keep `bunx convex dev` running in a separate terminal to sync schema and functions.
+
+## Production Release
+
+Use the production release checklist in [PRODUCTION_RELEASE_CHECKLIST.md](/Users/jahiruddinsheikh/Developer/ai-adaptive-index/PRODUCTION_RELEASE_CHECKLIST.md) before shipping.
 
 ## Project Structure
 

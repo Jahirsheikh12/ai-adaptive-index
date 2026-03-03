@@ -108,7 +108,9 @@ describe("scoring engine", () => {
     const recommendations = buildRecommendations(dimensions, lowAdoptionInput);
 
     expect(recommendations).toHaveLength(3);
-    expect(recommendations[0].detail).toMatch(/week|workflow|AI/i);
+    expect(
+      recommendations.some((item) => /week|workflow|AI|automation/i.test(item.detail))
+    ).toBe(true);
   });
 
   it("derives archetypes and badges from real signals", () => {

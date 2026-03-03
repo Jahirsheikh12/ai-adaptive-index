@@ -81,7 +81,7 @@ function formatAverageDelta(score: number, average: number | null, label: string
   }
 
   const delta = score - average;
-  if (delta === 0) return `Exactly on the ${label} average`;
+  if (delta === 0) return `Right on the ${label} average`;
   if (delta > 0) return `${delta} points above the ${label} average`;
   return `${Math.abs(delta)} points below the ${label} average`;
 }
@@ -401,7 +401,7 @@ function ResultsPageContent() {
     const topPercentile = benchmark
       ? `top ${toTopPercentile(benchmark.overallPercentile)}% overall`
       : submission.category;
-    const shareText = `I scored ${submission.score}/100 on the AI Adaptability Index — ${topPercentile}, archetype ${submission.archetype.name}. How AI-ready is your dev workflow?`;
+    const shareText = `I scored ${submission.score}/100 on the AI Adaptability Index. ${submission.archetype.name}, ${topPercentile}. How AI-ready is your dev workflow?`;
     const url = window.location.href;
     events.shareClicked("x");
     if (compareId) {
@@ -665,7 +665,7 @@ function ResultsPageContent() {
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                         <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
-                          Overall
+                          Overall rank
                         </div>
                         <div className="mt-2 flex items-baseline gap-2">
                           <span className="text-3xl font-bold">
@@ -673,12 +673,12 @@ function ResultsPageContent() {
                           </span>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {formatAverageDelta(submission.score, benchmark.overallAverage, "global")}
+                          {formatAverageDelta(submission.score, benchmark.overallAverage, "overall")}
                         </p>
                       </div>
                       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                         <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
-                          Your role
+                          Role cohort
                         </div>
                         <div className="mt-2 text-3xl font-bold">
                           {benchmark.roleCount >= BENCHMARK_MIN_COHORT_SIZE &&
@@ -689,12 +689,12 @@ function ResultsPageContent() {
                         <p className="mt-2 text-xs text-muted-foreground">
                           {benchmark.roleCount >= BENCHMARK_MIN_COHORT_SIZE
                             ? formatAverageDelta(submission.score, benchmark.roleAverage, "role")
-                            : "Need a few more comparable submissions before we call this confidently."}
+                            : "Need a few more comparable submissions before this role ranking becomes trustworthy."}
                         </p>
                       </div>
                       <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
                         <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
-                          Experience band
+                          Experience cohort
                         </div>
                         <div className="mt-2 text-3xl font-bold">
                           {benchmark.experienceCount >= BENCHMARK_MIN_COHORT_SIZE &&
@@ -709,7 +709,7 @@ function ResultsPageContent() {
                                 benchmark.experienceAverage,
                                 "experience"
                               )
-                            : "Need a few more peers in this experience band before ranking it."}
+                            : "Need a few more peers in this experience band before this ranking becomes trustworthy."}
                         </p>
                       </div>
                     </div>
@@ -808,7 +808,7 @@ function ResultsPageContent() {
                   <div className="glass-card rounded-[28px] p-8">
                     <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.24em] text-primary/60">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      Fastest ways to improve
+                      Your fastest improvement paths
                     </div>
                     <div className="space-y-3">
                       {submission.recommendations.map((recommendation, index) => (
@@ -837,7 +837,7 @@ function ResultsPageContent() {
                       Compare with a friend
                     </div>
                     <p className="mb-4 text-sm text-muted-foreground">
-                      Paste another result link or ID to compare both profiles side by side.
+                      Paste another result link or ID to compare strengths, gaps, and score deltas side by side.
                     </p>
                     <div className="flex flex-col gap-3 sm:flex-row">
                       <Input
@@ -866,7 +866,7 @@ function ResultsPageContent() {
                       <div className="mt-6 space-y-3">
                         <div className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3">
                           <p className="text-sm text-muted-foreground">
-                            Compare mode is live for these two result cards.
+                            Compare mode is active for these two result cards.
                           </p>
                           <Button
                             variant="ghost"
@@ -948,7 +948,7 @@ function ResultsPageContent() {
                           Score breakdown
                         </div>
                         <h3 className="mt-2 text-xl font-bold">
-                          What helped and what held you back
+                          What lifted your score and what held it back
                         </h3>
                       </div>
                       <motion.div
@@ -1026,12 +1026,12 @@ function ResultsPageContent() {
                     </div>
                     <div className="mb-5 rounded-3xl border border-white/8 bg-white/[0.03] p-5">
                       <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground/50">
-                        Share angle
+                        Suggested share angle
                       </div>
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {benchmark
-                          ? `You are ${submission.category.toLowerCase()}, ${submission.archetype.name.toLowerCase()}, and top ${overallTopPercentile}% overall.`
-                          : `${submission.category}. ${submission.archetype.name}.`}
+                          ? `You landed in ${submission.category}, your archetype is ${submission.archetype.name}, and you rank in the top ${overallTopPercentile}% overall.`
+                          : `You landed in ${submission.category} with the ${submission.archetype.name} archetype.`}
                       </p>
                     </div>
                     <div className="flex flex-col gap-3 sm:flex-row">
