@@ -15,10 +15,10 @@ export default defineSchema({
     automationMindset: v.string(),
     upskillingConsistency: v.string(),
     skillResilience: v.string(),
-    scenarioDebugging: v.string(),
-    scenarioShipping: v.string(),
-    scenarioAutomation: v.string(),
-    scenarioLearning: v.string(),
+    scenarioDebugging: v.optional(v.string()),
+    scenarioShipping: v.optional(v.string()),
+    scenarioAutomation: v.optional(v.string()),
+    scenarioLearning: v.optional(v.string()),
     preferredPerspective: v.optional(v.string()),
     score: v.number(),
     category: v.string(),
@@ -31,23 +31,23 @@ export default defineSchema({
         description: v.string(),
       })
     ),
-    recommendations: v.array(
+    recommendations: v.optional(v.array(
       v.object({
         dimension: v.string(),
         title: v.string(),
         detail: v.string(),
       })
-    ),
-    archetype: v.object({
+    )),
+    archetype: v.optional(v.object({
       name: v.string(),
       description: v.string(),
-    }),
-    badges: v.array(
+    })),
+    badges: v.optional(v.array(
       v.object({
         label: v.string(),
         detail: v.string(),
       })
-    ),
+    )),
     hasPollVote: v.boolean(),
   })
     .index("by_createdAt", ["createdAt"])

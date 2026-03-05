@@ -21,6 +21,32 @@ import {
 } from "../lib/constants";
 import { buildBenchmarkSummary } from "../lib/insights";
 
+function normalizeSubmission<T extends Record<string, any> | null>(submission: T) {
+  if (!submission) return submission;
+
+  return {
+    ...submission,
+    recommendations:
+      submission.recommendations ??
+      [
+        {
+          dimension: "AI Adaptability",
+          title: "Retake the v2 assessment",
+          detail:
+            "This is a legacy result from an earlier scoring model. Retake the assessment to unlock personalized recommendations, archetypes, and compare mode.",
+        },
+      ],
+    archetype:
+      submission.archetype ??
+      {
+        name: "Classic Result",
+        description:
+          "This result was generated before the latest v2 profile model. Retake the assessment to generate a richer benchmarked profile.",
+      },
+    badges: submission.badges ?? [],
+  };
+}
+
 function assertIncludes(arr: readonly string[], val: string, field: string) {
   if (!arr.includes(val)) {
     throw new Error(`Invalid ${field}: ${val}`);
@@ -146,7 +172,8 @@ export const createSubmission = mutation({
 export const getSubmission = query({
   args: { id: v.id("submissions") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.id);
+    const submission = await ctx.db.get(args.id);
+    return normalizeSubmission(submission);
   },
 });
 

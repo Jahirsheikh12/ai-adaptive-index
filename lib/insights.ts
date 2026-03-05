@@ -80,7 +80,10 @@ function buildAverageMap(
   const grouped: Record<string, number[]> = {};
 
   for (const submission of submissions) {
-    const bucket = submission[key];
+    const bucket =
+      key === "experienceBand"
+        ? submission[key].replaceAll("–", "-")
+        : submission[key];
     grouped[bucket] ??= [];
     grouped[bucket].push(submission.score);
   }
